@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 ## Автоматические сборки
 
 При каждом push GitHub Actions собирает `QrScan.exe` и публикует его в
-[Releases](../../releases).
+[Releases](../../releases). Версии идут по порядку: `1.0`, `1.1`, `1.2` и так далее.
 
 ## Ограничения
 

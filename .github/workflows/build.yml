@@ -7,6 +7,11 @@ on:
 permissions:
   contents: write
 
+# Сборки не должны идти одновременно, иначе две версии могут получить один номер.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: windows-latest
@@ -26,12 +31,45 @@ jobs:
           Write-Host "QrScan.exe: $size bytes"
           if ($size -lt 100000) { throw 'QrScan.exe is suspiciously small' }
 
+      - name: Determine version
+        id: version
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{
+            Authorization  = "Bearer $env:GH_TOKEN"
+            Accept         = 'application/vnd.github+json'
+            'User-Agent'   = 'QrScan-CI'
+          }
+          $url = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases?per_page=100"
+          $releases = Invoke-RestMethod -Uri $url -Headers $headers
+
+          $minor = -1
+          foreach ($release in $releases) {
+            if ($release.tag_name -match '^1\.(\d+)$') {
+              $n = [int]$Matches[1]
+              if ($n -gt $minor) { $minor = $n }
+            }
+          }
+
+          if ($minor -lt 0) {
+            $version = '1.0'
+          } else {
+            $version = '1.' + ($minor + 1)
+          }
+
+          Write-Host "Release version: $version"
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Сборка ${{ github.run_number }}
+          tag_name: ${{ steps.version.outputs.version }}
+          name: ${{ steps.version.outputs.version }}
           body: |
+            Версия ${{ steps.version.outputs.version }}
+
             Автоматическая сборка из коммита `${{ github.sha }}`.
 
             Скачайте `QrScan.exe` — установка не нужна, просто запустите файл
