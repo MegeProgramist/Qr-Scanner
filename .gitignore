@@ -5,10 +5,6 @@ QrScan.exe
 *.mdb
 *.exe.config
 
-# Тестовые сборки
-/tools/*.exe
-/tools/zxing.dll
-
 # IDE и мусор
 .vs/
 *.user

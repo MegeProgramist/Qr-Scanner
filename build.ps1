@@ -16,7 +16,7 @@ if (-not (Test-Path $zxing)) {
 
 $icon = Join-Path $root 'icon.ico'
 if (-not (Test-Path $icon)) {
-    & (Join-Path $root 'tools\make-icon.ps1')
+    throw 'Не найден icon.ico.'
 }
 
 $sources = Get-ChildItem (Join-Path $root 'src\*.cs') | ForEach-Object { $_.FullName }

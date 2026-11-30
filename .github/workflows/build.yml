@@ -1,0 +1,40 @@
+name: Build and Release
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build QrScan.exe
+        shell: powershell
+        run: .\build.ps1
+
+      - name: Check executable
+        shell: powershell
+        run: |
+          if (-not (Test-Path .\QrScan.exe)) { throw 'QrScan.exe не собран' }
+          $size = (Get-Item .\QrScan.exe).Length
+          Write-Host "QrScan.exe: $size bytes"
+          if ($size -lt 100000) { throw 'QrScan.exe подозрительно маленький' }
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Сборка ${{ github.run_number }}
+          body: |
+            Автоматическая сборка из коммита `${{ github.sha }}`.
+
+            Скачайте `QrScan.exe` — установка не нужна, просто запустите файл
+            и нажмите `Ctrl+Shift+Q`.
+          files: QrScan.exe
+          fail_on_unmatched_files: true
