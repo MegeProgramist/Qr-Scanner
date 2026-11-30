@@ -21,10 +21,10 @@ jobs:
       - name: Check executable
         shell: powershell
         run: |
-          if (-not (Test-Path .\QrScan.exe)) { throw 'QrScan.exe не собран' }
+          if (-not (Test-Path .\QrScan.exe)) { throw 'QrScan.exe was not built' }
           $size = (Get-Item .\QrScan.exe).Length
           Write-Host "QrScan.exe: $size bytes"
-          if ($size -lt 100000) { throw 'QrScan.exe подозрительно маленький' }
+          if ($size -lt 100000) { throw 'QrScan.exe is suspiciously small' }
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
