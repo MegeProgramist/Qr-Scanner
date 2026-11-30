@@ -1,0 +1,17 @@
+# Сборка
+QrScan.exe
+/zxing.dll
+*.pdb
+*.mdb
+*.exe.config
+
+# Тестовые сборки
+/tools/*.exe
+/tools/zxing.dll
+
+# IDE и мусор
+.vs/
+*.user
+*.suo
+Thumbs.db
+desktop.ini
