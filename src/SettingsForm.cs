@@ -9,6 +9,7 @@ namespace QrScan
     {
         private readonly TextBox hotkeyBox;
         private readonly CheckBox autoCopyBox;
+        private readonly CheckBox autostartBox;
 
         public string Hotkey
         {
@@ -20,7 +21,12 @@ namespace QrScan
             get { return autoCopyBox.Checked; }
         }
 
-        public SettingsForm(string hotkey, bool autoCopy)
+        public bool Autostart
+        {
+            get { return autostartBox.Checked; }
+        }
+
+        public SettingsForm(string hotkey, bool autoCopy, bool autostart)
         {
             Text = "Настройки";
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -29,7 +35,7 @@ namespace QrScan
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(460, 205);
+            ClientSize = new Size(460, 245);
             TopMost = true;
             ShowInTaskbar = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
@@ -61,6 +67,12 @@ namespace QrScan
             autoCopyBox.Checked = autoCopy;
             autoCopyBox.Location = new Point(18, 102);
 
+            autostartBox = new CheckBox();
+            autostartBox.Text = "Запускать при входе в Windows";
+            autostartBox.AutoSize = true;
+            autostartBox.Checked = autostart;
+            autostartBox.Location = new Point(18, 128);
+
             Button ok = new Button();
             ok.Text = "Сохранить";
             ok.DialogResult = DialogResult.OK;
@@ -80,6 +92,7 @@ namespace QrScan
             Controls.Add(hotkeyBox);
             Controls.Add(hint);
             Controls.Add(autoCopyBox);
+            Controls.Add(autostartBox);
             Controls.Add(ok);
             Controls.Add(cancel);
         }

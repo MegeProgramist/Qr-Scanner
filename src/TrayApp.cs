@@ -207,7 +207,8 @@ namespace QrScan
 
         private void ShowSettings()
         {
-            using (SettingsForm form = new SettingsForm(settings.Hotkey, settings.AutoCopy))
+            using (SettingsForm form = new SettingsForm(
+                settings.Hotkey, settings.AutoCopy, Autostart.IsEnabled()))
             {
                 if (form.ShowDialog() != DialogResult.OK)
                     return;
@@ -233,8 +234,18 @@ namespace QrScan
                 settings.Save();
                 UpdateLabels();
 
+                string autostartError;
+                if (!Autostart.SetEnabled(form.Autostart, out autostartError))
+                {
+                    MessageBox.Show(
+                        "Не удалось изменить автозапуск.\n\n" + autostartError,
+                        "QR-сканер", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+
                 tray.ShowBalloonTip(3000, "Настройки сохранены",
-                    "Горячая клавиша: " + settings.Hotkey, ToolTipIcon.Info);
+                    "Горячая клавиша: " + settings.Hotkey
+                    + ". Автозапуск: " + (form.Autostart ? "включён" : "выключен") + ".",
+                    ToolTipIcon.Info);
             }
         }
 
