@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Media;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace QrScan
@@ -13,12 +15,16 @@ namespace QrScan
         private readonly NotifyIcon tray;
         private readonly HotkeyWindow hotkeyWindow;
         private readonly ToolStripMenuItem scanItem;
+        private readonly Control uiDispatcher = new Control();
 
         private bool scanning;
 
         public TrayApp()
         {
             settings = AppSettings.Load();
+
+            // Скрытое окно, чтобы возвращаться в поток интерфейса из фоновой проверки обновлений.
+            uiDispatcher.CreateControl();
 
             hotkeyWindow = new HotkeyWindow();
             hotkeyWindow.HotkeyPressed += delegate { BeginScan(); };
@@ -31,6 +37,8 @@ namespace QrScan
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Настройки…", null, delegate { ShowSettings(); }));
             menu.Items.Add(new ToolStripMenuItem("О программе", null, delegate { ShowAbout(); }));
+            menu.Items.Add(new ToolStripMenuItem("Проверить обновления", null,
+                delegate { CheckUpdates(true); }));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Выход", null, delegate { ExitApp(); }));
 
@@ -60,6 +68,17 @@ namespace QrScan
                     "Нажмите " + settings.Hotkey + ", затем выделите мышью область с QR-кодом.",
                     ToolTipIcon.Info);
             }
+
+            // Не мешаем запуску: проверяем обновления через несколько секунд.
+            System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
+            updateTimer.Interval = 5000;
+            updateTimer.Tick += delegate
+            {
+                updateTimer.Stop();
+                updateTimer.Dispose();
+                CheckUpdates(false);
+            };
+            updateTimer.Start();
         }
 
         private static Icon LoadAppIcon()
@@ -252,7 +271,7 @@ namespace QrScan
         private void ShowAbout()
         {
             MessageBox.Show(
-                "QR-сканер 1.0\n\n"
+                "QR-сканер " + UpdateChecker.CurrentVersion + "\n\n"
                 + "Нажмите " + settings.Hotkey + " — экран затемнится, выделите мышью "
                 + "область с QR-кодом. Esc отменяет выделение.\n\n"
                 + "Настройки хранятся в:\n"
@@ -261,6 +280,69 @@ namespace QrScan
                     "QrScan\\settings.ini")
                 + "\n\nДекодирование: ZXing.Net (Apache 2.0).",
                 "О программе", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        /// <summary>Проверяет обновления в фоне и показывает результат, если нужно.</summary>
+        private void CheckUpdates(bool manual)
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                UpdateInfo latest;
+                string error;
+                bool ok = UpdateChecker.TryGetLatest(out latest, out error);
+                try
+                {
+                    uiDispatcher.BeginInvoke((MethodInvoker)delegate
+                    {
+                        ShowUpdateResult(ok, latest, error, manual);
+                    });
+                }
+                catch
+                {
+                    // Программа уже закрывается — показывать нечего.
+                }
+            });
+        }
+
+        private void ShowUpdateResult(bool ok, UpdateInfo latest, string error, bool manual)
+        {
+            if (!ok)
+            {
+                if (manual)
+                    MessageBox.Show("Не удалось проверить обновления.\n\n" + error,
+                        "QR-сканер", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string current = UpdateChecker.CurrentVersion;
+            if (UpdateChecker.IsNewer(latest.Version, current))
+            {
+                string question = "Вышла новая версия " + latest.Version
+                    + " (у вас " + current + ").\n\nОткрыть страницу загрузки?";
+                if (MessageBox.Show(question, "Доступно обновление",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                {
+                    OpenUrl(latest.Url);
+                }
+            }
+            else if (manual)
+            {
+                MessageBox.Show("У вас последняя версия " + current + ".",
+                    "QR-сканер", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private static void OpenUrl(string url)
+        {
+            try
+            {
+                Process.Start(url);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось открыть ссылку.\n\n" + url + "\n\n" + ex.Message,
+                    "QR-сканер", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void ExitApp()
@@ -280,6 +362,8 @@ namespace QrScan
                     tray.Visible = false;
                     tray.Dispose();
                 }
+                if (uiDispatcher != null)
+                    uiDispatcher.Dispose();
             }
             base.Dispose(disposing);
         }

@@ -1,4 +1,8 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param(
+    [string]$Version = '0.0'
+)
+
+$ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -18,6 +22,31 @@ $icon = Join-Path $root 'icon.ico'
 if (-not (Test-Path $icon)) {
     throw 'Не найден icon.ico.'
 }
+
+# Версия вшивается в exe, чтобы окно «О программе» и проверка обновлений знали,
+# какая сборка запущена. В CI сюда приходит номер будущего релиза.
+$cleanVersion = ($Version -replace '[^0-9.]', '')
+if ($cleanVersion -notmatch '^\d+\.\d+$') {
+    $cleanVersion = '0.0'
+}
+$assemblyVersion = $cleanVersion + '.0.0'
+
+$versionSource = @"
+using System.Reflection;
+
+[assembly: AssemblyVersion("$assemblyVersion")]
+[assembly: AssemblyFileVersion("$assemblyVersion")]
+
+namespace QrScan
+{
+    internal static class VersionInfo
+    {
+        public const string Current = "$cleanVersion";
+    }
+}
+"@
+$versionFile = Join-Path $root 'src\Version.g.cs'
+[IO.File]::WriteAllText($versionFile, $versionSource, (New-Object System.Text.UTF8Encoding($true)))
 
 $sources = Get-ChildItem (Join-Path $root 'src\*.cs') | ForEach-Object { $_.FullName }
 if ($sources.Count -eq 0) {
@@ -54,4 +83,5 @@ if (Test-Path $stale) { Remove-Item $stale -Force }
 
 Write-Output ''
 Write-Output "Готово: $exe"
+Write-Output "Версия: $cleanVersion"
 Write-Output 'Запустите QrScan.exe, затем нажмите Ctrl+Shift+Q.'

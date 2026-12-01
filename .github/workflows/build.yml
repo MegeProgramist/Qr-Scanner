@@ -19,18 +19,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build QrScan.exe
-        shell: powershell
-        run: .\build.ps1
-
-      - name: Check executable
-        shell: powershell
-        run: |
-          if (-not (Test-Path .\QrScan.exe)) { throw 'QrScan.exe was not built' }
-          $size = (Get-Item .\QrScan.exe).Length
-          Write-Host "QrScan.exe: $size bytes"
-          if ($size -lt 100000) { throw 'QrScan.exe is suspiciously small' }
-
       - name: Determine version
         id: version
         shell: powershell
@@ -61,6 +49,18 @@ jobs:
 
           Write-Host "Release version: $version"
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build QrScan.exe
+        shell: powershell
+        run: .\build.ps1 -Version ${{ steps.version.outputs.version }}
+
+      - name: Check executable
+        shell: powershell
+        run: |
+          if (-not (Test-Path .\QrScan.exe)) { throw 'QrScan.exe was not built' }
+          $size = (Get-Item .\QrScan.exe).Length
+          Write-Host "QrScan.exe: $size bytes"
+          if ($size -lt 100000) { throw 'QrScan.exe is suspiciously small' }
 
       - name: Publish release
         uses: softprops/action-gh-release@v2

@@ -1,6 +1,7 @@
 # Сборка
 QrScan.exe
 /zxing.dll
+src/Version.g.cs
 *.pdb
 *.mdb
 *.exe.config
